@@ -4,7 +4,7 @@
 //
 // `npm run sw:version` writes VERSION and ASSETS (see scripts/sw-version.js).
 
-const VERSION = 'b8c8774a04f5';
+const VERSION = '5df543da9e63';
 const ASSETS = [
   'assets/css/styles.css',
   'assets/icon.svg',

@@ -258,6 +258,57 @@ describe('combining data', () => {
     assert.equal(result.added + result.markedDone + result.alreadyHere + result.differentCheckins + result.overLimit, countEntries(theirs));
   });
 
+  it('merges an incoming suggested pledge with a matching local own pledge', () => {
+    const mine = normalizeData({
+      pledges: [{ id: 'o1', goal: 14, actionId: 'own-a', text: 'Café cleanup', createdAt: '2026-03-05', doneAt: null }],
+    });
+    const theirs = normalizeData({
+      pledges: [{ id: 'p1', goal: 14, actionId: 'g14-clean', text: 'CAFE cleanup', createdAt: '2026-03-01', doneAt: '2026-03-02' }],
+    });
+    const result = mergeData(mine, theirs);
+    assert.deepEqual(result.data.pledges, [{ ...mine.pledges[0], createdAt: '2026-03-01', doneAt: '2026-03-02' }]);
+    assert.deepEqual([result.added, result.markedDone, result.alreadyHere, result.overLimit], [0, 1, 0, 0]);
+  });
+
+  it('merges matching imported pledges in either order without marking a local pledge done', () => {
+    const own = { id: 'o1', goal: 14, actionId: 'own-a', text: 'Café cleanup', createdAt: '2026-03-05', doneAt: null };
+    const suggested = { id: 'p1', goal: 14, actionId: 'g14-clean', text: 'CAFE cleanup', createdAt: '2026-03-01', doneAt: '2026-03-02' };
+    const otherOwn = { ...own, id: 'o2', actionId: 'own-b', createdAt: '2026-03-03', doneAt: '2026-03-04' };
+    for (const pledges of [[own, suggested, otherOwn], [suggested, own, otherOwn]]) {
+      const result = mergeData(emptyData(), { pledges });
+      assert.deepEqual(result.data.pledges, [{ ...pledges[0], createdAt: '2026-03-01', doneAt: '2026-03-02' }]);
+      assert.deepEqual([result.added, result.markedDone, result.alreadyHere, result.overLimit], [1, 0, 2, 0]);
+    }
+  });
+
+  it('does not merge distinct suggested pledges or the same text for different goals', () => {
+    const pledges = [
+      { id: 'p1', goal: 14, actionId: 'g14-a', text: 'Clean up', createdAt: '2026-03-01', doneAt: null },
+      { id: 'p2', goal: 14, actionId: 'g14-b', text: 'Clean up', createdAt: '2026-03-01', doneAt: null },
+      { id: 'o1', goal: 15, actionId: 'own-a', text: 'Clean up', createdAt: '2026-03-01', doneAt: null },
+    ];
+    const result = mergeData(emptyData(), { pledges });
+    assert.deepEqual(result.data.pledges, pledges);
+    assert.deepEqual([result.added, result.markedDone, result.alreadyHere, result.overLimit], [3, 0, 0, 0]);
+  });
+
+  it('counts duplicate imported pledges once even when the pledge limit is reached', () => {
+    const mine = normalizeData({
+      pledges: Array.from({ length: LIMITS.pledges }, (_, index) => ({
+        id: `p${index}`, goal: 1, actionId: `g1-${index}`, text: `Pledge ${index}`, createdAt: '2026-03-01', doneAt: null,
+      })),
+    });
+    const theirs = normalizeData({
+      pledges: [
+        { id: 'o1', goal: 14, actionId: 'own-a', text: 'Clean up', createdAt: '2026-03-01', doneAt: null },
+        { id: 'o2', goal: 14, actionId: 'own-b', text: 'Clean up', createdAt: '2026-03-01', doneAt: '2026-03-02' },
+      ],
+    });
+    const result = mergeData(mine, theirs);
+    assert.deepEqual(result.data.pledges, mine.pledges);
+    assert.deepEqual([result.added, result.markedDone, result.alreadyHere, result.overLimit], [0, 0, 1, 1]);
+  });
+
   it('keeps the three good things already saved for a day', () => {
     const full = normalizeData({
       gratitude: ['a', 'b', 'c'].map((text) => ({ id: text, date: '2026-03-09', text })),

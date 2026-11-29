@@ -144,34 +144,33 @@ function newEntries(existing, incoming, keyOf) {
   return incoming.filter((item) => !ids.has(item.id) && !keys.has(keyOf(item)));
 }
 
-// Pairs each pledge from `incoming` with one of `mine` for the same action or,
-// for a pledge in your own words, one for the same goal that says the same
-// thing, just as adding it by hand would. A paired pledge counts as done if
-// either copy was done; the rest are new. Each of `incoming` pairs with one of
-// `mine` at most, so markedDone never counts the same entry twice.
+// Pairs each incoming pledge with a local or newly accepted pledge for the
+// same action, or for the same goal and text when either is in your own words.
 function mergePledges(mine, incoming) {
-  const byAction = new Map(mine.map((pledge) => [pledge.actionId, pledge]));
-  const byText = new Map();
-  for (const pledge of mine) {
-    const key = pledgeKey(pledge.goal, pledge.text);
-    if (!byText.has(key)) byText.set(key, pledge);
-  }
-  const merged = new Map();
+  const pledges = [...mine];
   const newPledges = [];
   let markedDone = 0;
   for (const theirs of incoming) {
-    const match = byAction.get(theirs.actionId) ?? (isOwnPledge(theirs) ? byText.get(pledgeKey(theirs.goal, theirs.text)) : undefined);
-    if (!match) {
+    const all = [...pledges, ...newPledges];
+    let index = all.findIndex((pledge) => pledge.actionId === theirs.actionId);
+    if (index < 0) {
+      const key = pledgeKey(theirs.goal, theirs.text);
+      index = all.findIndex((pledge) => (isOwnPledge(pledge) || isOwnPledge(theirs)) && pledgeKey(pledge.goal, pledge.text) === key);
+    }
+    if (index < 0) {
       newPledges.push(theirs);
       continue;
     }
-    const pledge = merged.get(match) ?? match;
-    if (!pledge.doneAt && theirs.doneAt) markedDone += 1;
+    const local = index < pledges.length;
+    const list = local ? pledges : newPledges;
+    const position = local ? index : index - pledges.length;
+    const pledge = list[position];
+    if (local && !pledge.doneAt && theirs.doneAt) markedDone += 1;
     // The earlier start keeps a done date from either copy valid.
     const createdAt = theirs.createdAt < pledge.createdAt ? theirs.createdAt : pledge.createdAt;
-    merged.set(match, { ...pledge, createdAt, doneAt: pledge.doneAt ?? theirs.doneAt });
+    list[position] = { ...pledge, createdAt, doneAt: pledge.doneAt ?? theirs.doneAt };
   }
-  return { pledges: mine.map((pledge) => merged.get(pledge) ?? pledge), newPledges, markedDone };
+  return { pledges, newPledges, markedDone };
 }
 
 // Combines data from two browsers. Everything in `current` is kept and what's
