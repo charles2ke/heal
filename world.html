@@ -8,7 +8,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" data-scheme="light">
   <meta name="theme-color" content="#152226" media="(prefers-color-scheme: dark)" data-scheme="dark">
-  <meta name="description" content="Practical ways to help with each of the 17 UN Sustainable Development Goals, and pledges you can keep.">
+  <meta name="description" content="Practical ways to help with each of the 17 UN Sustainable Development Goals, and pledges you can keep, including your own.">
   <title>For everyone · Heal</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
@@ -45,7 +45,25 @@
       <h2 id="pledges-heading" tabindex="-1">My pledges</h2>
       <p class="muted" id="pledges-summary"></p>
       <ul class="pledge-list" id="pledge-list"></ul>
-      <p class="muted" id="pledges-empty">You haven't pledged anything yet. Choose an action below and press Pledge.</p>
+      <p class="muted" id="pledges-empty">You haven't pledged anything yet. Choose an action below and press Pledge, or make your own pledge.</p>
+      <h3 id="own-pledge-heading">Make your own pledge</h3>
+      <p>Have an idea of your own? Choose the goal it helps with and say what you'll do.</p>
+      <form id="own-pledge-form" aria-labelledby="own-pledge-heading" novalidate>
+        <div class="own-pledge-fields">
+          <div class="field">
+            <label for="own-pledge-goal">Global Goal</label>
+            <select id="own-pledge-goal">
+              <option value="">Choose a goal</option>
+            </select>
+          </div>
+          <div class="field wide">
+            <label for="own-pledge-text">What will you do?</label>
+            <input type="text" id="own-pledge-text" maxlength="200" autocomplete="off">
+          </div>
+          <button type="submit" class="button">Add pledge</button>
+        </div>
+        <p class="status" role="status" id="own-pledge-status"></p>
+      </form>
     </section>
 
     <section id="goals" aria-labelledby="goals-heading">

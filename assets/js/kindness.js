@@ -45,3 +45,13 @@ export function recentActs(data, count = 10) {
   // Stored oldest first; newest first is more useful to read.
   return data.kindness.slice(-count).reverse();
 }
+
+// What sharing an idea sends to a friend: the idea and a link to Heal, never
+// anything you've written.
+export function ideaShare(idea, url) {
+  return {
+    title: 'A small act of kindness',
+    text: `Here's a small act of kindness for today: ${idea.text} Want to try it too?`,
+    url,
+  };
+}

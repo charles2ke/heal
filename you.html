@@ -8,7 +8,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" data-scheme="light">
   <meta name="theme-color" content="#152226" media="(prefers-color-scheme: dark)" data-scheme="dark">
-  <meta name="description" content="Look after yourself: a daily check-in, a breathing exercise and three good things.">
+  <meta name="description" content="Look after yourself: a daily check-in, a breathing exercise, a grounding exercise and three good things.">
   <title>For you · Heal</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
@@ -104,6 +104,22 @@
         <div class="breath-circle" id="breath-circle" aria-hidden="true"><span id="breath-count"></span></div>
         <p class="breath-phase" id="breath-phase" aria-live="polite">Press Start when you're ready.</p>
         <p class="muted" id="breath-cycles"></p>
+      </div>
+    </section>
+
+    <section class="panel" id="ground" aria-labelledby="ground-heading">
+      <h2 id="ground-heading">Ground yourself</h2>
+      <p>When everything feels like too much, the 5-4-3-2-1 exercise can bring you back to the here and now. Notice things with each of your senses in turn, out loud or in your head, and go at your own pace.</p>
+      <div class="ground-stage" id="ground-stage" aria-live="polite" aria-atomic="true">
+        <p class="muted" id="ground-step"></p>
+        <div class="ground-count" id="ground-count" aria-hidden="true" hidden></div>
+        <p class="ground-prompt" id="ground-prompt">Press Begin when you're ready.</p>
+        <p class="hint" id="ground-hint"></p>
+        <p class="hint" id="ground-support" hidden>If you're still struggling, <a href="#support">free, confidential support</a> is available.</p>
+      </div>
+      <div class="button-row ground-actions">
+        <button type="button" class="button secondary" id="ground-back" hidden>Back</button>
+        <button type="button" class="button" id="ground-next">Begin</button>
       </div>
     </section>
 

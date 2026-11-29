@@ -9,6 +9,8 @@ import {
   exportPayload,
   hasAnyData,
   mergeData,
+  moodComparisons,
+  moodTrend,
   parseImport,
   summarize,
   toCsv,
@@ -58,6 +60,48 @@ describe('summarize', () => {
     assert.equal(summary.checkins.averageMood, null);
     assert.equal(hasAnyData(emptyData()), false);
     assert.equal(hasAnyData(sample), true);
+  });
+});
+
+describe('mood over time', () => {
+  it('shows the last 30 days, oldest first, with gaps', () => {
+    const data = normalizeData({
+      checkins: [
+        { date: '2026-02-08', mood: 1, note: '' },
+        { date: '2026-02-09', mood: 2, note: '' },
+        { date: '2026-03-09', mood: 4, note: '' },
+        { date: '2026-03-10', mood: 5, note: '' },
+      ],
+    });
+    const trend = moodTrend(data, '2026-03-10');
+    assert.equal(trend.days.length, 30);
+    assert.deepEqual(trend.days[0], { date: '2026-02-09', mood: 2 });
+    assert.deepEqual(trend.days[1], { date: '2026-02-10', mood: null });
+    assert.deepEqual(trend.days.at(-1), { date: '2026-03-10', mood: 5 });
+    assert.deepEqual([trend.checkins, trend.averageMood], [3, 3.7]);
+    assert.deepEqual([moodTrend(emptyData(), '2026-03-10').checkins, moodTrend(emptyData(), '2026-03-10').averageMood], [0, null]);
+  });
+
+  it('compares your mood on days you were kind or noted good things, once there are enough days', () => {
+    const data = normalizeData({
+      checkins: [5, 4, 5, 3, 2, 3, 4].map((mood, index) => ({ date: `2026-03-0${index + 1}`, mood, note: '' })),
+      kindness: ['2026-02-27', '2026-03-01', '2026-03-02', '2026-03-03', '2026-03-03'].map((date, index) => ({
+        id: `k${index}`,
+        date,
+        ideaId: null,
+        text: `act ${index}`,
+      })),
+      gratitude: ['2026-03-01', '2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05'].map((date, index) => ({
+        id: `g${index}`,
+        date,
+        text: 'tea',
+      })),
+    });
+    assert.deepEqual(moodComparisons(data), {
+      kindness: { on: { days: 3, averageMood: 4.7 }, other: { days: 4, averageMood: 3 } },
+      gratitude: null,
+    });
+    assert.deepEqual(moodComparisons(emptyData()), { kindness: null, gratitude: null });
   });
 });
 
@@ -190,6 +234,28 @@ describe('combining data', () => {
     const result = mergeData(mine, theirs);
     assert.deepEqual(result.data.checkins, mine.checkins);
     assert.deepEqual([result.added, result.alreadyHere, result.differentCheckins], [0, 0, 1]);
+  });
+
+  it('keeps a pledge in your own words once', () => {
+    const mine = normalizeData({
+      pledges: [{ id: 'o1', goal: 14, actionId: 'own-a', text: 'Pick up litter', createdAt: '2026-03-05', doneAt: null }],
+    });
+    const theirs = normalizeData({
+      pledges: [
+        { id: 'o9', goal: 14, actionId: 'own-b', text: 'pick up LITTER', createdAt: '2026-03-03', doneAt: '2026-03-04' },
+        { id: 'o8', goal: 14, actionId: 'own-c', text: 'Pick up litter', createdAt: '2026-03-06', doneAt: '2026-03-07' },
+        { id: 'o7', goal: 15, actionId: 'own-d', text: 'Pick up litter', createdAt: '2026-03-06', doneAt: null },
+      ],
+    });
+
+    const result = mergeData(mine, theirs);
+
+    assert.deepEqual(result.data.pledges, [
+      { id: 'o1', goal: 14, actionId: 'own-a', text: 'Pick up litter', createdAt: '2026-03-03', doneAt: '2026-03-04' },
+      { id: 'o7', goal: 15, actionId: 'own-d', text: 'Pick up litter', createdAt: '2026-03-06', doneAt: null },
+    ]);
+    assert.deepEqual([result.added, result.markedDone, result.alreadyHere], [1, 1, 1]);
+    assert.equal(result.added + result.markedDone + result.alreadyHere + result.differentCheckins + result.overLimit, countEntries(theirs));
   });
 
   it('keeps the three good things already saved for a day', () => {

@@ -1,4 +1,5 @@
-// Feature set 1, "For you": daily check-ins, gratitude notes and paced breathing.
+// Feature set 1, "For you": daily check-ins, gratitude notes, paced breathing
+// and a grounding exercise.
 
 import { lastNDays } from './dates.js';
 import { LIMITS, cleanText, makeId } from './store.js';
@@ -132,3 +133,33 @@ export function breathingStep(pattern, elapsedMs) {
   // Only reachable through floating-point rounding at a cycle boundary.
   return { phase: pattern.phases[0], index: 0, cycles: cycles + 1, secondsLeft: pattern.phases[0].seconds };
 }
+
+// The 5-4-3-2-1 grounding exercise: noticing things with each sense in turn
+// can bring your attention back to the here and now when feelings run high.
+export const GROUNDING_STEPS = Object.freeze([
+  {
+    count: 5,
+    prompt: 'Look around and name 5 things you can see.',
+    hint: 'Notice their colours and shapes, and where the light falls. You can say them out loud or in your head.',
+  },
+  {
+    count: 4,
+    prompt: 'Notice 4 things you can feel.',
+    hint: 'Your feet on the floor, the weight of your body, the air on your skin, the fabric of your clothes.',
+  },
+  {
+    count: 3,
+    prompt: 'Listen for 3 things you can hear.',
+    hint: 'Sounds near and far: traffic, birds, a clock ticking, your own breathing.',
+  },
+  {
+    count: 2,
+    prompt: 'Find 2 things you can smell.',
+    hint: 'If nothing comes, move somewhere else for a moment, or think of two smells you like.',
+  },
+  {
+    count: 1,
+    prompt: 'Notice 1 thing you can taste.',
+    hint: 'Take a sip of a drink, or simply notice the taste in your mouth.',
+  },
+]);

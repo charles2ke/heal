@@ -3,6 +3,7 @@ import { LIMITS } from '../store.js';
 import { announce, el, hiddenText, startPage } from '../ui.js';
 import {
   BREATHING_PATTERNS,
+  GROUNDING_STEPS,
   LOW_MOOD,
   addGratitude,
   breathingStep,
@@ -41,6 +42,14 @@ const circle = document.getElementById('breath-circle');
 const countLabel = document.getElementById('breath-count');
 const phaseLabel = document.getElementById('breath-phase');
 const cyclesLabel = document.getElementById('breath-cycles');
+
+const groundStep = document.getElementById('ground-step');
+const groundCount = document.getElementById('ground-count');
+const groundPrompt = document.getElementById('ground-prompt');
+const groundHint = document.getElementById('ground-hint');
+const groundSupport = document.getElementById('ground-support');
+const groundBack = document.getElementById('ground-back');
+const groundNext = document.getElementById('ground-next');
 
 const moodInputs = [...checkinForm.querySelectorAll('input[name="mood"]')];
 
@@ -279,3 +288,37 @@ breathingToggle.addEventListener('click', () => {
 });
 patternSelect.addEventListener('change', describePattern);
 describePattern();
+
+// Grounding. Nothing is saved: it's a moment for you, not something to record.
+// The step is -1 before you begin and GROUNDING_STEPS.length once you finish.
+let groundIndex = -1;
+
+function groundButtonLabel(index) {
+  if (index >= GROUNDING_STEPS.length) return 'Begin again';
+  if (index === GROUNDING_STEPS.length - 1) return 'Finish';
+  return 'Next';
+}
+
+function showGrounding(index) {
+  groundIndex = index;
+  const step = GROUNDING_STEPS[index];
+  const finished = !step;
+  groundStep.textContent = finished ? '' : `Step ${index + 1} of ${GROUNDING_STEPS.length}`;
+  groundCount.textContent = finished ? '✓' : String(step.count);
+  groundCount.hidden = false;
+  groundPrompt.textContent = finished ? 'Well done. Take a slow breath, and notice how you feel now.' : step.prompt;
+  groundHint.textContent = finished ? '' : step.hint;
+  groundSupport.hidden = !finished;
+  groundBack.hidden = finished || index === 0;
+  groundNext.textContent = groundButtonLabel(index);
+}
+
+groundNext.addEventListener('click', () => {
+  showGrounding(groundIndex >= GROUNDING_STEPS.length ? 0 : groundIndex + 1);
+});
+
+groundBack.addEventListener('click', () => {
+  showGrounding(groundIndex - 1);
+  // Back is hidden on the first step, so keep focus on the exercise.
+  if (groundBack.hidden) groundNext.focus();
+});

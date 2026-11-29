@@ -39,6 +39,65 @@ test('shows another idea on request', async ({ page }) => {
   expect((await savedData(page)).kindness[0]).toMatchObject({ date: TODAY, ideaId: nextIdea.id, text: nextIdea.text });
 });
 
+test.describe('sharing an idea', () => {
+  const shareText = (idea) => `Here's a small act of kindness for today: ${idea.text} Want to try it too?`;
+
+  test("passes the idea shown to the device's share menu", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.shared = [];
+      navigator.share = async (data) => {
+        window.shared.push(data);
+        if (window.closeShareMenu) throw new DOMException('Share cancelled', 'AbortError');
+      };
+      window.copied = [];
+      navigator.clipboard.writeText = async (text) => {
+        window.copied.push(text);
+      };
+    });
+    await page.goto('/together.html');
+    const status = page.locator('#idea-status');
+    const share = page.getByRole('button', { name: 'Share this idea' });
+
+    await page.getByRole('button', { name: 'Show another idea' }).click();
+    await share.click();
+    await expect(status).toHaveText('Shared. Thank you for spreading kindness.');
+    expect(await page.evaluate(() => window.shared)).toEqual([
+      { title: 'A small act of kindness', text: shareText(nextIdea), url: page.url() },
+    ]);
+
+    // Closing the share menu without choosing anything says nothing and copies nothing.
+    await page.getByRole('button', { name: 'Show another idea' }).click();
+    await page.evaluate(() => {
+      window.closeShareMenu = true;
+    });
+    await share.click();
+    await expect.poll(() => page.evaluate(() => window.shared.length)).toBe(2);
+    await expect(status).toHaveText('');
+    expect(await page.evaluate(() => window.copied)).toEqual([]);
+    expect(await savedData(page)).toBeNull();
+  });
+
+  test('copies the idea where there is no share menu', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.addInitScript(() => {
+      delete Navigator.prototype.share;
+    });
+    await page.goto('/together.html');
+    const status = page.locator('#idea-status');
+    const copy = page.getByRole('button', { name: 'Copy this idea' });
+
+    await copy.click();
+    await expect(status).toHaveText('Copied. Paste it into a message to a friend.');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${shareText(todaysIdea)}\n${page.url()}`);
+
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = () => Promise.reject(new DOMException('Blocked', 'NotAllowedError'));
+    });
+    await copy.click();
+    await expect(status).toHaveText("This browser couldn't copy the idea. You can select the text above and copy it yourself.");
+  });
+});
+
 test('logs and removes your own acts', async ({ page }) => {
   await page.goto('/together.html');
   const input = page.getByLabel('What did you do?');

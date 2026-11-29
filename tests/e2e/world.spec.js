@@ -1,4 +1,4 @@
-import { TODAY, expect, savedData, test } from './fixtures.js';
+import { TODAY, expect, savedData, seed, test } from './fixtures.js';
 
 const TREES = 'Join a local tree-planting or rewilding day.';
 
@@ -99,4 +99,63 @@ test('pressing a pledge again takes it back', async ({ page }) => {
   await pledge.click();
   await expect(pledge).toHaveAttribute('aria-pressed', 'false');
   expect((await savedData(page)).pledges).toEqual([]);
+});
+
+test('makes, completes and keeps a pledge in your own words', async ({ page }) => {
+  const LITTER = 'Pick up litter on the beach every week';
+  await page.goto('/world.html');
+  const goal = page.getByRole('combobox', { name: 'Global Goal' });
+  const text = page.getByLabel('What will you do?');
+  const add = page.getByRole('button', { name: 'Add pledge' });
+  const status = page.locator('#own-pledge-status');
+  const pledges = page.locator('#pledge-list > li');
+  await expect(goal.locator('option')).toHaveCount(18);
+
+  await add.click();
+  await expect(status).toHaveText('Choose the Global Goal your pledge helps with.');
+  await expect(goal).toBeFocused();
+  await goal.selectOption({ label: 'Goal 14: Life Below Water' });
+  await add.click();
+  await expect(status).toHaveText("Write what you'll do first.");
+  await expect(text).toBeFocused();
+
+  await text.fill(`  ${LITTER.replace('beach', 'beach  ')} `);
+  await text.press('Enter');
+  await expect(status).toHaveText("Pledged. Tick it off when you've done it.");
+  await expect(text).toHaveValue('');
+  await expect(pledges).toHaveCount(1);
+  await expect(pledges.locator('.pledge-meta')).toHaveText('Goal 14: Life Below Water · your own idea');
+  await expect(page.locator('#pledges-empty')).toBeHidden();
+  const [saved] = (await savedData(page)).pledges;
+  expect(saved).toMatchObject({ goal: 14, text: LITTER, createdAt: TODAY, doneAt: null });
+  expect(saved.actionId).toMatch(/^own-/);
+
+  await text.fill(LITTER.toUpperCase());
+  await add.click();
+  await expect(status).toHaveText("You've already pledged that for this goal.");
+  await expect(pledges).toHaveCount(1);
+
+  await page.getByRole('checkbox', { name: LITTER }).check();
+  await expect(pledges.locator('.pledge-meta')).toHaveText('Goal 14: Life Below Water · your own idea · done Tue 10 Mar');
+  await page.reload();
+  await expect(page.getByRole('checkbox', { name: LITTER })).toBeChecked();
+  await expect(page.locator('#pledges-summary')).toHaveText("0 in progress, 1 done. Tick a pledge when you've done it.");
+});
+
+test('says when you have too many pledges to make your own', async ({ page }) => {
+  const pledges = Array.from({ length: 200 }, (_, index) => ({
+    id: `p${index}`,
+    goal: 1,
+    actionId: `own-${index}`,
+    text: `Pledge ${index}`,
+    createdAt: TODAY,
+    doneAt: null,
+  }));
+  await seed(page, { pledges });
+  await page.goto('/world.html');
+  await page.getByRole('combobox', { name: 'Global Goal' }).selectOption('14');
+  await page.getByLabel('What will you do?').fill('Pick up litter');
+  await page.getByRole('button', { name: 'Add pledge' }).click();
+  await expect(page.locator('#own-pledge-status')).toHaveText('You have reached the limit of 200 pledges. Remove one before adding another.');
+  expect((await savedData(page)).pledges).toHaveLength(200);
 });

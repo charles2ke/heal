@@ -325,6 +325,65 @@ test.describe('breathing', () => {
   });
 });
 
+test.describe('grounding', () => {
+  test('walks through each sense at your own pace and saves nothing', async ({ page }) => {
+    await page.goto('/you.html');
+    const stage = page.locator('#ground-stage');
+    const step = page.locator('#ground-step');
+    const count = page.locator('#ground-count');
+    const prompt = page.locator('#ground-prompt');
+    const main = page.locator('#ground-next');
+    const back = page.getByRole('button', { name: 'Back' });
+
+    await expect(prompt).toHaveText("Press Begin when you're ready.");
+    await expect(count).toBeHidden();
+    await expect(back).toBeHidden();
+
+    await page.getByRole('button', { name: 'Begin' }).click();
+    await expect(step).toHaveText('Step 1 of 5');
+    await expect(count).toHaveText('5');
+    await expect(prompt).toHaveText('Look around and name 5 things you can see.');
+    await expect(main).toHaveText('Next');
+    await expect(main).toBeFocused();
+    await expect(back).toBeHidden();
+
+    await main.click();
+    await expect(step).toHaveText('Step 2 of 5');
+    await expect(prompt).toHaveText('Notice 4 things you can feel.');
+    await back.click();
+    await expect(step).toHaveText('Step 1 of 5');
+    await expect(back).toBeHidden();
+    await expect(main).toBeFocused();
+
+    for (const [index, text] of [
+      'Notice 4 things you can feel.',
+      'Listen for 3 things you can hear.',
+      'Find 2 things you can smell.',
+      'Notice 1 thing you can taste.',
+    ].entries()) {
+      await main.click();
+      await expect(step).toHaveText(`Step ${index + 2} of 5`);
+      await expect(count).toHaveText(String(4 - index));
+      await expect(prompt).toHaveText(text);
+      await expect(stage.locator('#ground-hint')).not.toBeEmpty();
+    }
+    await expect(main).toHaveText('Finish');
+
+    await main.click();
+    await expect(prompt).toHaveText('Well done. Take a slow breath, and notice how you feel now.');
+    await expect(step).toBeEmpty();
+    await expect(back).toBeHidden();
+    await expect(main).toHaveText('Begin again');
+    await expect(main).toBeFocused();
+    await stage.getByRole('link', { name: 'free, confidential support' }).click();
+    await expect(page).toHaveURL(/#support$/);
+
+    await page.getByRole('button', { name: 'Begin again' }).click();
+    await expect(step).toHaveText('Step 1 of 5');
+    expect(await savedData(page)).toBeNull();
+  });
+});
+
 test('the support panel links to free helplines safely', async ({ page }) => {
   await page.goto('/you.html');
   const support = page.locator('#support');

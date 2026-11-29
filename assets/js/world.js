@@ -1,5 +1,6 @@
 // Feature set 3, "For everyone": practical actions for each of the 17 Global
-// Goals, searchable and filterable, and pledges you can track to completion.
+// Goals, searchable and filterable, and pledges you can track to completion,
+// whether they're suggested here or in your own words.
 
 import { ACTION_TYPES, GOALS } from './data/goals.js';
 import { LIMITS, cleanText, makeId } from './store.js';
@@ -73,6 +74,36 @@ export function addPledge(data, { goal, action, date, id = makeId() }) {
     createdAt: date,
     doneAt: null,
   };
+  return { ...data, pledges: [...data.pledges, pledge] };
+}
+
+// Pledges in your own words get action ids that can't clash with a suggested
+// action's, which all start with "g" and the goal number.
+const OWN_PREFIX = 'own-';
+
+export function isOwnPledge(pledge) {
+  return pledge.actionId.startsWith(OWN_PREFIX);
+}
+
+// Pledges for the same goal that say the same thing, whatever the case or
+// accents, share a key.
+export function pledgeKey(goal, text) {
+  return `${goal}\n${fold(cleanText(text, LIMITS.text))}`;
+}
+
+export function hasPledgedText(data, goal, text) {
+  const key = pledgeKey(goal, text);
+  return data.pledges.some((pledge) => pledgeKey(pledge.goal, pledge.text) === key);
+}
+
+// Adds a pledge in your own words, unless it's empty, the goal doesn't exist,
+// there's already a pledge for that goal that says the same thing or you're at
+// the limit.
+export function addOwnPledge(data, { goal, text, date, id = makeId() }) {
+  const clean = cleanText(text, LIMITS.text);
+  if (!clean || !canPledge(data) || !GOALS.some((item) => item.number === goal)) return data;
+  if (hasPledgedText(data, goal, clean)) return data;
+  const pledge = { id, goal, actionId: `${OWN_PREFIX}${makeId()}`, text: clean, createdAt: date, doneAt: null };
   return { ...data, pledges: [...data.pledges, pledge] };
 }
 

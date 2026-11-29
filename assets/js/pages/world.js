@@ -2,10 +2,13 @@ import { ACTION_TYPES, GOALS, goalUrl } from '../data/goals.js';
 import { formatDay } from '../dates.js';
 import { announce, el, externalLink, hiddenText, startPage } from '../ui.js';
 import {
+  addOwnPledge,
   addPledge,
   canPledge,
   filterGoals,
   filtersToSearch,
+  hasPledgedText,
+  isOwnPledge,
   normalizeFilters,
   parseFilters,
   pledgeFor,
@@ -23,6 +26,16 @@ const pledgesHeading = document.getElementById('pledges-heading');
 const pledgesSummary = document.getElementById('pledges-summary');
 const pledgeList = document.getElementById('pledge-list');
 const pledgesEmpty = document.getElementById('pledges-empty');
+const ownForm = document.getElementById('own-pledge-form');
+const ownGoalSelect = document.getElementById('own-pledge-goal');
+const ownTextInput = document.getElementById('own-pledge-text');
+const ownStatus = document.getElementById('own-pledge-status');
+
+const LIMIT_MESSAGE = 'You have reached the limit of 200 pledges. Remove one before adding another.';
+
+ownGoalSelect.append(
+  ...GOALS.map((goal) => el('option', { attrs: { value: String(goal.number) }, text: `Goal ${goal.number}: ${goal.name}` })),
+);
 
 // A quiet live region for pledge changes, which happen far from "My pledges".
 const pledgeStatus = el('p', { className: 'visually-hidden', attrs: { role: 'status' } });
@@ -97,7 +110,7 @@ function renderPledges(data) {
     ...data.pledges.map((pledge) => {
       const goal = GOALS.find((item) => item.number === pledge.goal);
       const checkboxId = `pledge-${pledge.id}`;
-      const meta = `Goal ${pledge.goal}: ${goal?.name ?? ''}`;
+      const meta = `Goal ${pledge.goal}: ${goal?.name ?? ''}${isOwnPledge(pledge) ? ' · your own idea' : ''}`;
       return el(
         'li',
         { className: pledge.doneAt ? 'pledge done' : 'pledge' },
@@ -149,12 +162,43 @@ async function togglePledge(goal, action) {
     return;
   }
   if (!canPledge(page.store.data)) {
-    announce(pledgeStatus, 'You have reached the limit of 200 pledges. Remove one before adding another.');
+    announce(pledgeStatus, LIMIT_MESSAGE);
     return;
   }
   const saved = await page.update((data) => addPledge(data, { goal, action, date: page.today() }));
   announce(pledgeStatus, saved ? 'Pledged. You can find it under My pledges.' : "Pledged, but this browser can't save it.");
 }
+
+ownForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const goal = Number(ownGoalSelect.value);
+  const text = ownTextInput.value;
+  if (!goal) {
+    announce(ownStatus, 'Choose the Global Goal your pledge helps with.');
+    ownGoalSelect.focus();
+    return;
+  }
+  if (!text.trim()) {
+    announce(ownStatus, "Write what you'll do first.");
+    ownTextInput.focus();
+    return;
+  }
+  let added = false;
+  const saved = await page.update((data) => {
+    const next = addOwnPledge(data, { goal, text, date: page.today() });
+    added = next !== data;
+    return next;
+  });
+  if (!added) {
+    const data = page.store.data;
+    if (hasPledgedText(data, goal, text)) announce(ownStatus, "You've already pledged that for this goal.");
+    else if (!canPledge(data)) announce(ownStatus, LIMIT_MESSAGE);
+    else announce(ownStatus, "Write what you'll do first.");
+    return;
+  }
+  ownTextInput.value = '';
+  announce(ownStatus, saved ? "Pledged. Tick it off when you've done it." : "Pledged, but this browser can't save it.");
+});
 
 async function markDone(id, done) {
   await page.update((data) => setPledgeDone(data, id, done ? page.today() : null));

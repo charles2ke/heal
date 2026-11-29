@@ -1,11 +1,12 @@
 import { KINDNESS_IDEAS } from '../data/kindness-ideas.js';
 import { formatDay } from '../dates.js';
-import { hasDoneIdea, ideaIndexForDay, kindnessStats, logAct, recentActs, removeAct } from '../kindness.js';
+import { hasDoneIdea, ideaIndexForDay, ideaShare, kindnessStats, logAct, recentActs, removeAct } from '../kindness.js';
 import { announce, el, hiddenText, startPage } from '../ui.js';
 
 const ideaText = document.getElementById('idea-text');
 const doneButton = document.getElementById('idea-done');
 const nextButton = document.getElementById('idea-next');
+const shareButton = document.getElementById('idea-share');
 const ideaStatus = document.getElementById('idea-status');
 const actForm = document.getElementById('act-form');
 const actInput = document.getElementById('act-text');
@@ -104,6 +105,35 @@ nextButton.addEventListener('click', () => {
   offset = (offset + 1) % KINDNESS_IDEAS.length;
   ideaStatus.textContent = '';
   renderIdea(page.store.data, page.today());
+});
+
+// Phones and some computers can pass the idea to another app. Elsewhere, it's
+// copied for pasting into a message instead.
+const canShare = typeof navigator.share === 'function';
+if (!canShare) shareButton.textContent = 'Copy this idea';
+
+async function copyIdea(share) {
+  try {
+    await navigator.clipboard.writeText(`${share.text}\n${share.url}`);
+    announce(ideaStatus, 'Copied. Paste it into a message to a friend.');
+  } catch {
+    announce(ideaStatus, "This browser couldn't copy the idea. You can select the text above and copy it yourself.");
+  }
+}
+
+shareButton.addEventListener('click', async () => {
+  const share = ideaShare(shownIdea(page.today()), new URL('together.html', location.href).href);
+  if (canShare) {
+    try {
+      await navigator.share(share);
+      announce(ideaStatus, 'Shared. Thank you for spreading kindness.');
+      return;
+    } catch (error) {
+      // Closing the share menu without choosing anything isn't a problem.
+      if (error?.name === 'AbortError') return;
+    }
+  }
+  await copyIdea(share);
 });
 
 actForm.addEventListener('submit', async (event) => {

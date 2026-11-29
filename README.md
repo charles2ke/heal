@@ -34,10 +34,10 @@ Heal turns that mission into small, steady, private actions, in four feature set
 
 | Feature set | Page | What you can do |
 |---|---|---|
-| **[For you](https://charles2ke.github.io/heal/you.html)** | `you.html` | Check in with your mood each day (or fill in a day you missed this week), note three good things and follow a guided breathing exercise, with four patterns and an optional timer. Low days point you to free support. |
-| **[For each other](https://charles2ke.github.io/heal/together.html)** | `together.html` | Get an act-of-kindness idea each day, log your own kind acts and keep a streak going. |
-| **[For everyone](https://charles2ke.github.io/heal/world.html)** | `world.html` | Browse practical actions for the 17 UN Global Goals, search and filter them, pledge the ones you'll do and mark them done. |
-| **[Your impact](https://charles2ke.github.io/heal/impact.html)** | `impact.html` | See what your small steps add up to, with your streaks, and look back at any day or month on a calendar. Export your data or a spreadsheet copy, import a file to combine with or replace what's there, or delete it all. |
+| **[For you](https://charles2ke.github.io/heal/you.html)** | `you.html` | Check in with your mood each day (or fill in a day you missed this week) and note three good things. Follow a guided breathing exercise, with four patterns and an optional timer, or ground yourself with the 5-4-3-2-1 exercise, one sense at a time. Low days point you to free support. |
+| **[For each other](https://charles2ke.github.io/heal/together.html)** | `together.html` | Get an act-of-kindness idea each day and share it with a friend, log your own kind acts and keep a streak going. |
+| **[For everyone](https://charles2ke.github.io/heal/world.html)** | `world.html` | Browse practical actions for the 17 UN Global Goals, search and filter them, pledge the ones you'll do or make a pledge in your own words, and mark them done. |
+| **[Your impact](https://charles2ke.github.io/heal/impact.html)** | `impact.html` | See what your small steps add up to, with your streaks, and how your mood has changed over the last 30 days, including how it compares on days you're kind or note good things. Look back at any day or month on a calendar. Export your data or a spreadsheet copy, import a file to combine with or replace what's there, or delete it all. |
 
 <table>
   <tr>
@@ -82,7 +82,7 @@ Heal turns that mission into small, steady, private actions, in four feature set
 
 ## Privacy
 
-Heal has no accounts, no analytics and no tracking. Everything stays in your browser's local storage, and you can export or delete it at any time from **Your impact**.
+Heal has no accounts, no analytics and no tracking. Everything stays in your browser's local storage, and you can export or delete it at any time from **Your impact**. Sharing a kindness idea only passes the idea and a link to Heal to your device's share menu, or copies them, when you ask.
 
 Heal is a self-care companion, not a medical or crisis service. If you or someone else is in immediate danger, call your local emergency number.
 
