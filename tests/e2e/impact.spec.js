@@ -29,6 +29,44 @@ test('adds up everything you have done', async ({ page }) => {
   await expect(rows.nth(3).locator('td').first()).toHaveText('–No check-in');
 });
 
+test('shows your mood over the last 30 days', async ({ page }) => {
+  await seed(page, { ...demoData(), checkins: [...demoData().checkins, { date: daysAgo(30), mood: 1, note: 'Too long ago' }] });
+  await page.goto('/impact.html');
+
+  await expect(page.locator('#mood-summary')).toHaveText('You checked in on 6 of the last 30 days, and your mood averaged 3.7 out of 5.');
+  await expect(page.getByRole('list', { name: 'Your mood on each day you checked in' }).getByRole('listitem')).toHaveText([
+    'Wed 4 Mar: Okay',
+    'Thu 5 Mar: Good',
+    'Fri 6 Mar: Low',
+    'Sun 8 Mar: Good',
+    'Mon 9 Mar: Great',
+    'Today: Good',
+  ]);
+  await expect(page.locator('#mood-bars > li')).toHaveCount(30);
+  await expect(page.locator('#mood-bars .mood-bar').last()).toHaveClass('mood-bar mood-4');
+  await expect(page.locator('#mood-start')).toHaveText('9 Feb');
+  await expect(page.locator('#mood-compare')).toBeHidden();
+  await expect(page.locator('#mood-compare-hint')).toHaveText(
+    "Keep checking in. Once you have a few days with acts of kindness or good things and a few without, you'll see how your mood compares.",
+  );
+});
+
+test('compares your mood on days you were kind or noted good things', async ({ page }) => {
+  await seed(page, {
+    checkins: [5, 4, 5, 3, 2, 3, 4].map((mood, index) => ({ date: daysAgo(index), mood, note: '' })),
+    kindness: [0, 1, 2].map((index) => ({ id: `k${index}`, date: daysAgo(index), ideaId: null, text: 'Helped out' })),
+    gratitude: [0, 3].map((index) => ({ id: `g${index}`, date: daysAgo(index), text: 'Sunshine' })),
+  });
+  await page.goto('/impact.html');
+
+  await expect(page.locator('#mood-compare li')).toHaveText([
+    'On the 3 days you did something kind, your mood averaged 4.7 out of 5. On the other 4 days you checked in, it averaged 3.',
+  ]);
+  await expect(page.locator('#mood-compare-hint')).toHaveText(
+    "These use every check-in you've saved. They show what tends to happen on the same days, not what causes what.",
+  );
+});
+
 test('shows an empty state with no data', async ({ page }) => {
   await page.goto('/impact.html');
   await expect(card(page, 'Average mood this week').locator('.stat-value')).toHaveText('–');
@@ -36,6 +74,11 @@ test('shows an empty state with no data', async ({ page }) => {
   await expect(card(page, 'Check-in streak').locator('.stat-detail')).toHaveText('Check in today to start one');
   await expect(page.locator('#month-summary')).toHaveText('Nothing recorded in March 2026 yet.');
   await expect(page.locator('#day-empty')).toBeVisible();
+  await expect(page.locator('#mood-chart')).toBeHidden();
+  await expect(page.locator('#mood-summary')).toHaveText(
+    'No check-ins in the last 30 days. Check in on the For you page to see how your mood changes over time.',
+  );
+  await expect(page.getByRole('link', { name: 'Check in on the For you page' })).toHaveAttribute('href', 'you.html#checkin');
 });
 
 test('exports your data as a file that imports again', async ({ page }) => {

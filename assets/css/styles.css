@@ -771,6 +771,43 @@ textarea {
   margin: 0;
 }
 
+.ground-stage {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding-block: 1rem;
+  text-align: center;
+}
+
+.ground-stage p {
+  margin: 0;
+}
+
+.ground-stage .hint {
+  max-width: 34rem;
+}
+
+.ground-count {
+  display: grid;
+  place-items: center;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 2.25rem;
+  font-weight: 800;
+}
+
+.ground-prompt {
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.ground-actions {
+  justify-content: center;
+}
+
 .support {
   border-left: 6px solid var(--support);
 }
@@ -809,7 +846,8 @@ textarea {
 
 /* For everyone */
 
-.filters {
+.filters,
+.own-pledge-fields {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
@@ -818,6 +856,10 @@ textarea {
 
 .field {
   flex: 1 1 14rem;
+}
+
+.field.wide {
+  flex-grow: 2;
 }
 
 .goals {
@@ -1042,6 +1084,85 @@ textarea {
   .week-table td {
     padding-inline: 0.3rem;
   }
+}
+
+/* Your mood over time. Each step up the scale is 2rem, and the lines behind
+   the bars mark the top of each mood. */
+
+.mood-chart {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.5rem;
+  margin: 1.5rem 0 1rem;
+}
+
+.mood-scale {
+  display: grid;
+  grid-template-rows: repeat(5, 2rem);
+  align-items: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: 1;
+}
+
+.mood-scale li {
+  transform: translateY(-50%);
+}
+
+.mood-bars {
+  display: flex;
+  box-sizing: content-box;
+  gap: 2px;
+  height: 10rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 2px solid var(--field-border);
+  background-image: linear-gradient(var(--border) 1px, transparent 1px);
+  background-size: 100% 2rem;
+}
+
+.mood-bars li {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.mood-bar {
+  width: 100%;
+  border-radius: 0.2rem 0.2rem 0 0;
+  background: var(--primary);
+}
+
+.mood-bar.mood-1 {
+  height: 2rem;
+}
+
+.mood-bar.mood-2 {
+  height: 4rem;
+}
+
+.mood-bar.mood-3 {
+  height: 6rem;
+}
+
+.mood-bar.mood-4 {
+  height: 8rem;
+}
+
+.mood-bar.mood-5 {
+  height: 10rem;
+}
+
+.mood-dates {
+  display: flex;
+  grid-column: 2;
+  justify-content: space-between;
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 /* Look back */

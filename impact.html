@@ -8,7 +8,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" data-scheme="light">
   <meta name="theme-color" content="#152226" media="(prefers-color-scheme: dark)" data-scheme="dark">
-  <meta name="description" content="See what your small steps add up to, and export, import or delete your data.">
+  <meta name="description" content="See what your small steps add up to and how your mood changes over time, and export, import or delete your data.">
   <title>Your impact · Heal</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
@@ -62,6 +62,19 @@
           <tbody id="week-body"></tbody>
         </table>
       </div>
+    </section>
+
+    <section class="panel" id="mood-trends" aria-labelledby="mood-heading">
+      <h2 id="mood-heading">Your mood over time</h2>
+      <p id="mood-summary"></p>
+      <div class="mood-chart" id="mood-chart">
+        <ol class="mood-scale" id="mood-scale" aria-hidden="true"></ol>
+        <ol class="mood-bars" id="mood-bars" aria-label="Your mood on each day you checked in"></ol>
+        <p class="mood-dates" aria-hidden="true"><span id="mood-start"></span><span>Today</span></p>
+      </div>
+      <h3 id="mood-compare-heading">Your mood and what you do</h3>
+      <ul class="detail-list" id="mood-compare"></ul>
+      <p class="hint" id="mood-compare-hint"></p>
     </section>
 
     <section class="panel" id="look-back" aria-labelledby="look-back-heading">

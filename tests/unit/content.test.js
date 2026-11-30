@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { ACTION_TYPES, GOALS, goalUrl } from '../../assets/js/data/goals.js';
 import { KINDNESS_IDEAS } from '../../assets/js/data/kindness-ideas.js';
 import { LIMITS, cleanText, isSlug } from '../../assets/js/store.js';
+import { isOwnPledge } from '../../assets/js/world.js';
 
 describe('content', () => {
   it('lists the 17 goals in order', () => {
@@ -22,6 +23,8 @@ describe('content', () => {
       for (const action of goal.actions) {
         assert.ok(isSlug(action.id), action.id);
         assert.ok(!ids.has(action.id), `Duplicate ${action.id}`);
+        // Otherwise pledging it could be mistaken for a pledge in your own words.
+        assert.ok(!isOwnPledge({ actionId: action.id }), action.id);
         ids.add(action.id);
         assert.ok(Object.hasOwn(ACTION_TYPES, action.type), action.id);
         assert.equal(cleanText(action.text, LIMITS.text), action.text, action.id);

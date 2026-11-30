@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { GOALS } from '../../assets/js/data/goals.js';
-import { LIMITS, emptyData } from '../../assets/js/store.js';
+import { LIMITS, emptyData, normalizeData } from '../../assets/js/store.js';
 import {
+  addOwnPledge,
   addPledge,
   canPledge,
   filterGoals,
@@ -11,6 +12,7 @@ import {
   findAction,
   fold,
   goalsTouched,
+  isOwnPledge,
   normalizeFilters,
   parseFilters,
   pledgeFor,
@@ -116,6 +118,34 @@ describe('pledges', () => {
     data.pledges = Array.from({ length: LIMITS.pledges }, (_, index) => ({ id: `p${index}` }));
     assert.equal(canPledge(data), false);
     assert.equal(addPledge(data, { goal, action, date: '2026-03-10' }), data);
+    assert.equal(addOwnPledge(data, { goal: 14, text: 'Pick up litter', date: '2026-03-10' }), data);
+  });
+
+  it('adds a pledge in your own words that is kept when saved', () => {
+    const data = addOwnPledge(emptyData(), { goal: 14, text: '  Pick up   litter on the beach ', date: '2026-03-10', id: 'o1' });
+    const [pledge] = data.pledges;
+    assert.deepEqual(normalizeData(data).pledges, data.pledges);
+    assert.deepEqual(
+      { ...pledge, actionId: 'own' },
+      { id: 'o1', goal: 14, actionId: 'own', text: 'Pick up litter on the beach', createdAt: '2026-03-10', doneAt: null },
+    );
+    assert.equal(isOwnPledge(pledge), true);
+    assert.equal(isOwnPledge(addPledge(emptyData(), { goal, action, date: '2026-03-10' }).pledges[0]), false);
+  });
+
+  it("won't add your own pledge twice for a goal, whatever the case or accents", () => {
+    const data = addOwnPledge(emptyData(), { goal: 12, text: 'Bring my own cup to the café', date: '2026-03-10' });
+    assert.equal(addOwnPledge(data, { goal: 12, text: 'bring my own CUP to the cafe', date: '2026-03-11' }), data);
+    assert.equal(addOwnPledge(data, { goal: 14, text: 'Bring my own cup to the café', date: '2026-03-11' }).pledges.length, 2);
+    const pledged = addPledge(emptyData(), { goal, action, date: '2026-03-10' });
+    assert.equal(addOwnPledge(pledged, { goal: 13, text: action.text.toUpperCase(), date: '2026-03-10' }), pledged);
+  });
+
+  it('needs words and a real goal for your own pledge', () => {
+    const data = emptyData();
+    assert.equal(addOwnPledge(data, { goal: 14, text: ' \u0007 ', date: '2026-03-10' }), data);
+    assert.equal(addOwnPledge(data, { goal: 18, text: 'Pick up litter', date: '2026-03-10' }), data);
+    assert.equal(addOwnPledge(data, { goal: 0, text: 'Pick up litter', date: '2026-03-10' }), data);
   });
 
   it('every goal has actions to pledge', () => {

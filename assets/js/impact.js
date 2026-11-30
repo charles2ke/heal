@@ -1,23 +1,30 @@
-// Your impact: totals across every feature set, plus export, import and the
-// validation that keeps an imported file from breaking anything.
+// Your impact: totals across every feature set, how your mood changes over
+// time, plus export, import and the validation that keeps an imported file
+// from breaking anything.
 
 import { GOALS } from './data/goals.js';
 import { currentStreak, lastNDays, longestStreak } from './dates.js';
 import { LIMITS, SCHEMA_VERSION, countEntries, normalizeData } from './store.js';
 import { moodFor } from './wellbeing.js';
-import { goalsTouched } from './world.js';
+import { goalsTouched, isOwnPledge, pledgeKey } from './world.js';
 
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 export const APP_ID = 'heal';
 
 const COLLECTIONS = ['checkins', 'gratitude', 'kindness', 'pledges'];
 
+// To one decimal place, or null when there's nothing to average.
+function averageMood(checkins) {
+  if (!checkins.length) return null;
+  const total = checkins.reduce((sum, checkin) => sum + checkin.mood, 0);
+  return Math.round((total / checkins.length) * 10) / 10;
+}
+
 export function summarize(data, today) {
   const week = lastNDays(7, today);
   const weekStart = week[0];
   const inWeek = (date) => date >= weekStart && date <= today;
   const weekCheckins = data.checkins.filter((checkin) => inWeek(checkin.date));
-  const moodTotal = weekCheckins.reduce((total, checkin) => total + checkin.mood, 0);
   const checkinDates = data.checkins.map((checkin) => checkin.date);
   const kindnessDates = data.kindness.map((act) => act.date);
 
@@ -25,7 +32,7 @@ export function summarize(data, today) {
     checkins: {
       total: data.checkins.length,
       week: weekCheckins.length,
-      averageMood: weekCheckins.length ? Math.round((moodTotal / weekCheckins.length) * 10) / 10 : null,
+      averageMood: averageMood(weekCheckins),
       streak: currentStreak(checkinDates, today),
       longest: longestStreak(checkinDates),
     },
@@ -55,6 +62,39 @@ export function summarize(data, today) {
 
 export function hasAnyData(data) {
   return countEntries(data) > 0;
+}
+
+export const TREND_DAYS = 30;
+// With fewer days than this on either side, a difference is mostly chance.
+export const MIN_COMPARE_DAYS = 3;
+
+// Your mood on each of the last `count` days, oldest first, with null for the
+// days you didn't check in.
+export function moodTrend(data, today, count = TREND_DAYS) {
+  const moods = new Map(data.checkins.map((checkin) => [checkin.date, checkin.mood]));
+  const days = lastNDays(count, today).map((date) => ({ date, mood: moods.get(date) ?? null }));
+  const checkins = days.filter((day) => day.mood !== null);
+  return { days, checkins: checkins.length, averageMood: averageMood(checkins) };
+}
+
+function compareMoods(checkins, dates) {
+  const on = checkins.filter((checkin) => dates.has(checkin.date));
+  const other = checkins.filter((checkin) => !dates.has(checkin.date));
+  if (on.length < MIN_COMPARE_DAYS || other.length < MIN_COMPARE_DAYS) return null;
+  return {
+    on: { days: on.length, averageMood: averageMood(on) },
+    other: { days: other.length, averageMood: averageMood(other) },
+  };
+}
+
+// Your average mood on the days you did something kind or noted a good thing,
+// and on the other days you checked in. Each is null until there are enough
+// days on both sides to compare.
+export function moodComparisons(data) {
+  return {
+    kindness: compareMoods(data.checkins, new Set(data.kindness.map((act) => act.date))),
+    gratitude: compareMoods(data.checkins, new Set(data.gratitude.map((entry) => entry.date))),
+  };
 }
 
 export function exportPayload(data, now = new Date()) {
@@ -104,36 +144,55 @@ function newEntries(existing, incoming, keyOf) {
   return incoming.filter((item) => !ids.has(item.id) && !keys.has(keyOf(item)));
 }
 
+// Pairs each incoming pledge with a local or newly accepted pledge for the
+// same action, or for the same goal and text when either is in your own words.
+function mergePledges(mine, incoming) {
+  const pledges = [...mine];
+  const newPledges = [];
+  let markedDone = 0;
+  for (const theirs of incoming) {
+    const all = [...pledges, ...newPledges];
+    let index = all.findIndex((pledge) => pledge.actionId === theirs.actionId);
+    if (index < 0) {
+      const key = pledgeKey(theirs.goal, theirs.text);
+      index = all.findIndex((pledge) => (isOwnPledge(pledge) || isOwnPledge(theirs)) && pledgeKey(pledge.goal, pledge.text) === key);
+    }
+    if (index < 0) {
+      newPledges.push(theirs);
+      continue;
+    }
+    const local = index < pledges.length;
+    const list = local ? pledges : newPledges;
+    const position = local ? index : index - pledges.length;
+    const pledge = list[position];
+    if (local && !pledge.doneAt && theirs.doneAt) markedDone += 1;
+    // The earlier start keeps a done date from either copy valid.
+    const createdAt = theirs.createdAt < pledge.createdAt ? theirs.createdAt : pledge.createdAt;
+    list[position] = { ...pledge, createdAt, doneAt: pledge.doneAt ?? theirs.doneAt };
+  }
+  return { pledges, newPledges, markedDone };
+}
+
 // Combines data from two browsers. Everything in `current` is kept and what's
 // new in `incoming` is added. Where both have a check-in for the same day, the
-// one in `current` wins; a pledge for the same action is kept once, and counts
-// as done if it was done in either. Also returns how many entries from
-// `incoming` were added, marked a pledge done, were already here, were
-// check-ins left out because `current` has a different one for that day, or
-// were left out to stay within Heal's limits (such as three good things a day).
-// Together they count every entry in `incoming`.
+// one in `current` wins; the same pledge is kept once, and counts as done if
+// it was done in either. Also returns how many entries from `incoming` were
+// added, marked a pledge done, were already here, were check-ins left out
+// because `current` has a different one for that day, or were left out to
+// stay within Heal's limits (such as three good things a day). Together they
+// count every entry in `incoming`.
 export function mergeData(current, incoming) {
   const base = normalizeData(current);
   const extra = normalizeData(incoming);
   const myCheckins = new Map(base.checkins.map((checkin) => [checkin.date, checkin]));
-  const theirPledges = new Map(extra.pledges.map((pledge) => [pledge.actionId, pledge]));
   const myActions = new Set(base.pledges.map((pledge) => pledge.actionId));
-  let markedDone = 0;
-
-  const pledges = base.pledges.map((pledge) => {
-    const theirs = theirPledges.get(pledge.actionId);
-    if (!theirs) return pledge;
-    if (!pledge.doneAt && theirs.doneAt) markedDone += 1;
-    // The earlier start keeps a done date from either copy valid.
-    const createdAt = theirs.createdAt < pledge.createdAt ? theirs.createdAt : pledge.createdAt;
-    return { ...pledge, createdAt, doneAt: pledge.doneAt ?? theirs.doneAt };
-  });
+  const { pledges, newPledges, markedDone } = mergePledges(base.pledges, extra.pledges);
 
   const candidates = {
     checkins: extra.checkins.filter((checkin) => !myCheckins.has(checkin.date)),
     gratitude: newEntries(base.gratitude, extra.gratitude, (entry) => `${entry.date}\n${entry.text}`),
     kindness: newEntries(base.kindness, extra.kindness, (act) => `${act.date}\n${act.ideaId ? `idea:${act.ideaId}` : act.text}`),
-    pledges: extra.pledges.filter((pledge) => !myActions.has(pledge.actionId)),
+    pledges: newPledges,
   };
   const fresh = {};
   let overLimit = 0;

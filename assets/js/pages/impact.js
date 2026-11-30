@@ -2,11 +2,14 @@ import { addDays, formatDay, formatMonth, monthOf } from '../dates.js';
 import { calendarMove, dayDetails, isEmptyDay, monthRange, monthView } from '../history.js';
 import {
   MAX_IMPORT_BYTES,
+  TREND_DAYS,
   csvFilename,
   exportFilename,
   exportPayload,
   hasAnyData,
   mergeData,
+  moodComparisons,
+  moodTrend,
   parseImport,
   summarize,
   toCsv,
@@ -14,10 +17,19 @@ import {
 import { countEntries } from '../store.js';
 import { forgetTheme } from '../theme.js';
 import { announce, el, hiddenText, startPage } from '../ui.js';
-import { moodFor } from '../wellbeing.js';
+import { MOODS, moodFor } from '../wellbeing.js';
 
 const statGrid = document.getElementById('stat-grid');
 const weekBody = document.getElementById('week-body');
+
+const moodSummary = document.getElementById('mood-summary');
+const moodChart = document.getElementById('mood-chart');
+const moodBars = document.getElementById('mood-bars');
+const moodStart = document.getElementById('mood-start');
+const moodCompare = document.getElementById('mood-compare');
+const moodCompareHint = document.getElementById('mood-compare-hint');
+
+document.getElementById('mood-scale').replaceChildren(...[...MOODS].reverse().map((mood) => el('li', { text: mood.emoji })));
 
 const monthHeading = document.getElementById('month-heading');
 const monthPrev = document.getElementById('month-prev');
@@ -105,6 +117,50 @@ function renderWeek(summary, today) {
         );
       }),
   );
+}
+
+// Your mood over time: a bar for each day you checked in, and how your mood
+// compares on days you did something kind or noted a good thing.
+function renderMoodTrend(data, today) {
+  const trend = moodTrend(data, today);
+  moodChart.hidden = !trend.checkins;
+  if (trend.checkins) {
+    moodSummary.textContent = `You checked in on ${trend.checkins} of the last ${TREND_DAYS} days, and your mood averaged ${trend.averageMood} out of 5.`;
+  } else {
+    moodSummary.replaceChildren(
+      `No check-ins in the last ${TREND_DAYS} days. `,
+      el('a', { attrs: { href: 'you.html#checkin' }, text: 'Check in on the For you page' }),
+      ' to see how your mood changes over time.',
+    );
+  }
+  moodStart.textContent = formatDay(trend.days[0].date, { day: 'numeric', month: 'short' });
+  moodBars.replaceChildren(
+    ...trend.days.map((day) => {
+      const mood = moodFor(day.mood);
+      if (!mood) return el('li', { attrs: { 'aria-hidden': 'true' } });
+      return el(
+        'li',
+        {},
+        el('span', { className: `mood-bar mood-${mood.value}`, attrs: { 'aria-hidden': 'true' } }),
+        hiddenText(`${day.date === today ? 'Today' : formatDay(day.date)}: ${mood.label}`),
+      );
+    }),
+  );
+
+  const { kindness, gratitude } = moodComparisons(data);
+  const compare = (comparison, doing) =>
+    comparison &&
+    el('li', {
+      text:
+        `On the ${plural(comparison.on.days, 'day', 'days')} you ${doing}, your mood averaged ${comparison.on.averageMood} out of 5. ` +
+        `On the other ${plural(comparison.other.days, 'day', 'days')} you checked in, it averaged ${comparison.other.averageMood}.`,
+    });
+  const items = [compare(kindness, 'did something kind'), compare(gratitude, 'noted good things')].filter(Boolean);
+  moodCompare.replaceChildren(...items);
+  moodCompare.hidden = !items.length;
+  moodCompareHint.textContent = items.length
+    ? "These use every check-in you've saved. They show what tends to happen on the same days, not what causes what."
+    : "Keep checking in. Once you have a few days with acts of kindness or good things and a few without, you'll see how your mood compares.";
 }
 
 // Look back: a month at a time, with everything from the chosen day.
@@ -247,6 +303,7 @@ function render(store, today) {
   const summary = summarize(store.data, today);
   renderStats(summary);
   renderWeek(summary, today);
+  renderMoodTrend(store.data, today);
   renderLookBack(store.data, today);
 }
 
